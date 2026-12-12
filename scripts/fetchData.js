@@ -98,8 +98,21 @@ async function webSession(browser, loginId) {
 }
 
 const fieldNames = new Set();
+let recovered = 0;
 
+// a refused or missing web token is often temporary: log in once more
 async function companiesFor(browser, userId) {
+  try {
+    return await readCompanies(browser, userId);
+  } catch (e) {
+    await new Promise((r) => setTimeout(r, 5000));
+    const companies = await readCompanies(browser, userId);
+    recovered++;
+    return companies;
+  }
+}
+
+async function readCompanies(browser, userId) {
   const customer = await crm('getCustomer', '/customer/getCustomer', { _userId: userId });
   const lkpId = (customer.data && customer.data.lkpCustomerId) || userId;
   const session = await webSession(browser, lkpId);
@@ -124,7 +137,8 @@ async function companiesFor(browser, userId) {
       empty = companies;
     } catch (e) { lastError = e; }
   }
-  if (empty) return empty;
+  // an empty list next to a refused id is not a reliable answer
+  if (empty && !lastError) return empty;
   throw lastError || new SafeError('getCompanies failed');
 }
 
@@ -186,6 +200,8 @@ async function main() {
   const count = (f) => out.filter(f).length;
   console.log(`Ticket details read: ${count((r) => r.detailsOk)}/${out.length}`);
   console.log(`Company lists read: ${count((r) => r.companiesOk)}/${out.length}`);
+  console.log(`Customers read on second try: ${recovered}`);
+  console.log(`Tickets with no company: ${count((r) => r.companiesOk && !r.companies.length)}`);
   console.log(`Company rows: ${out.reduce((n, r) => n + r.companies.length, 0)}`);
   for (const [k, n] of Object.entries(failures)) console.log(`Failure: ${k} x${n}`);
 
