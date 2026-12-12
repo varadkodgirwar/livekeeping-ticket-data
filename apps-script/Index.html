@@ -33,8 +33,6 @@
   .orange { background: #ffedd5; color: #9a3412; }
   .blue { background: #dbeafe; color: #1e40af; }
   .grey { background: #e5e7eb; color: #374151; }
-  /* Case ID stays in the Sheet (rows are matched on it) but is not shown */
-  th:nth-child(2), td:nth-child(2) { display: none; }
 </style>
 </head>
 <body>
@@ -119,10 +117,10 @@
     $('tbody').replaceChildren(body);
     // cards count what the filters currently show
     function unique(list, i) { return new Set(list.map(function (r) { return r[i]; }).filter(Boolean)).size; }
-    $('#nTickets').textContent = unique(found, 1);
-    $('#nCompanies').textContent = unique(found, 6);
-    $('#nUsers').textContent = unique(found, 2);
-    $('#nPending').textContent = unique(found.filter(function (r) { return r[6] && String(r[7]).toLowerCase() !== 'completed'; }), 6);
+    $('#nTickets').textContent = unique(found, 0);
+    $('#nCompanies').textContent = unique(found, 5);
+    $('#nUsers').textContent = unique(found, 1);
+    $('#nPending').textContent = unique(found.filter(function (r) { return r[5] && String(r[6]).toLowerCase() !== 'completed'; }), 5);
     $('#info').textContent = found.length + ' rows' + (found.length > 500 ? ' (showing 500)' : '') +
       ' | Last updated: ' + lastRun;
   }

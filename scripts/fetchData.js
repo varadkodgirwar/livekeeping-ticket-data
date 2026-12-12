@@ -174,7 +174,7 @@ async function main() {
   try {
     await pool(tickets, async (t) => {
       const row = {
-        caseId: t.caseId, ticketNo: t.caseNumber || '', userId: t.userId || '',
+        caseId: t.caseId, ticketNo: t.caseNumber || t.caseId, userId: t.userId || '',
         mobile: '', anyDesk: '', detailsOk: false, companies: [], companiesOk: false,
       };
       try {

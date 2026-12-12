@@ -1,6 +1,6 @@
 // Script properties needed: SHEET_KEY (same as the GitHub secret), ALLOWED_EMAILS (comma separated)
 var SHEET_NAME = 'Data';
-var HEADERS = ['Ticket No', 'Case ID', 'User ID', 'Mobile No', 'AnyDesk No', 'Company Name',
+var HEADERS = ['Ticket No', 'User ID', 'Mobile No', 'AnyDesk No', 'Company Name',
   'Company ID', 'Sync Status', 'Last Sync', 'Ticket State', 'Updated At'];
 var STALE_MINUTES = 75;
 
@@ -19,29 +19,31 @@ function doPost(e) {
 
 function save_(body) {
   var sheet = sheet_();
-  var old = sheet.getDataRange().getDisplayValues().slice(1);
-  var oldByCase = {};
-  old.forEach(function (r) { (oldByCase[r[1]] = oldByCase[r[1]] || []).push(r); });
+  var data = sheet.getDataRange().getDisplayValues();
+  // drop the Case ID column left over from the earlier layout
+  if (data[0][1] === 'Case ID') data.forEach(function (r) { r.splice(1, 1); });
+  var oldByTicket = {};
+  data.slice(1).forEach(function (r) { (oldByTicket[r[0]] = oldByTicket[r[0]] || []).push(r); });
 
   var now = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd HH:mm:ss');
   var rows = [];
   body.tickets.forEach(function (t) {
-    var prev = oldByCase[t.caseId] || [];
-    delete oldByCase[t.caseId];
+    var prev = oldByTicket[t.ticketNo] || [];
+    delete oldByTicket[t.ticketNo];
     var first = prev[0] || [];
-    var base = [t.ticketNo, t.caseId, t.userId,
-      t.detailsOk ? t.mobile : first[3] || '', t.detailsOk ? t.anyDesk : first[4] || ''];
+    var base = [t.ticketNo, t.userId,
+      t.detailsOk ? t.mobile : first[2] || '', t.detailsOk ? t.anyDesk : first[3] || ''];
     // if the company lookup failed, keep the last good company data and its time
     var companies = t.companiesOk
       ? t.companies.map(function (c) { return [c.companyName, c.companyId, c.syncStatus, c.lastSyncDate, 'In Progress', now]; })
-      : prev.map(function (r) { return [r[5], r[6], r[7], r[8], 'In Progress', r[10]]; });
+      : prev.map(function (r) { return [r[4], r[5], r[6], r[7], 'In Progress', r[9]]; });
     if (!companies.length) companies = [['', '', '', '', 'In Progress', now]];
     companies.forEach(function (c) { rows.push(base.concat(c)); });
   });
 
-  Object.keys(oldByCase).forEach(function (id) {
-    oldByCase[id].forEach(function (r) {
-      if (body.complete) r[9] = 'Closed';
+  Object.keys(oldByTicket).forEach(function (id) {
+    oldByTicket[id].forEach(function (r) {
+      if (body.complete) r[8] = 'Closed';
       rows.push(r);
     });
   });
