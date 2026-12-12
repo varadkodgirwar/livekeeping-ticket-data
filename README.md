@@ -28,6 +28,6 @@ Create a public repo, upload these files (including the `.github` folder), then 
 ## 3. Test, in order
 1. Actions > Ticket data sync > Run workflow, **Dry run ticked**, limit 5 (the defaults are unticked and 0 = all). Check the counts, and that "Company rows without an id" is 0.
 2. Run again with Dry run **unticked**, limit 5. Compare the Sheet with the CRM.
-3. The schedule runs all tickets automatically. It starts as soon as the files are on the default branch, and runs fail until the secrets are added.
+3. Add the script property `GITHUB_TOKEN` (fine-grained token, this repo only, Actions: read and write), then run `startTimer` once in Apps Script. That timer starts every scheduled run.
 
 After editing Apps Script, use Deploy > Manage deployments > Edit > New version, so the URL stays the same.

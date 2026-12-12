@@ -11,10 +11,6 @@ on:
         description: "Test limit on tickets (0 = all)"
         type: string
         default: '0'
-  schedule:
-    # every 30 min, 08:33 to 19:33 IST (cron is in UTC)
-    - cron: '3,33 3-13 * * *'
-    - cron: '3 14 * * *'
 
 permissions:
   contents: read
