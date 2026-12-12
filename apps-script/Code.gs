@@ -72,6 +72,43 @@ function getData() {
   };
 }
 
+// Timer: starts the GitHub job every 30 minutes, 08:30 to 19:30 IST.
+// Needs script property GITHUB_TOKEN (fine-grained, this repo only, Actions: read and write)
+var DISPATCH_URL = 'https://api.github.com/repos/varadkodgirwar/livekeeping-ticket-data/actions/workflows/sync.yml/dispatches';
+
+function triggerSync_() {
+  var token = PropertiesService.getScriptProperties().getProperty('GITHUB_TOKEN');
+  if (!token) throw new Error('Add the GITHUB_TOKEN script property');
+  var res = UrlFetchApp.fetch(DISPATCH_URL, {
+    method: 'post',
+    contentType: 'application/json',
+    headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' },
+    payload: JSON.stringify({ ref: 'main' }),
+    muteHttpExceptions: true
+  });
+  var code = res.getResponseCode();
+  if (code !== 204 && code !== 200) throw new Error('GitHub refused to start the run: ' + code);
+}
+
+// called every 5 minutes; starts one run per half-hour slot
+function tick() {
+  var now = new Date();
+  var hm = Number(Utilities.formatDate(now, 'Asia/Kolkata', 'HHmm'));
+  if (hm < 830 || hm > 1934) return;
+  var slot = Utilities.formatDate(now, 'Asia/Kolkata', 'yyyyMMdd HH') + (hm % 100 < 30 ? 'a' : 'b');
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty('LAST_SLOT') === slot) return;
+  triggerSync_();
+  props.setProperty('LAST_SLOT', slot);
+}
+
+// Run once by hand to start the timer. Also starts one run now to test the token.
+function startTimer() {
+  triggerSync_();
+  var exists = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'tick'; });
+  if (!exists) ScriptApp.newTrigger('tick').timeBased().everyMinutes(5).create();
+}
+
 // Run once by hand: turns on the email alert
 function setup() {
   var exists = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'checkStale'; });
