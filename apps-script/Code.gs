@@ -1,0 +1,104 @@
+// Script properties needed: SHEET_KEY (same as the GitHub secret), ALLOWED_EMAILS (comma separated)
+var SHEET_NAME = 'Data';
+var HEADERS = ['Ticket No', 'Case ID', 'User ID', 'Mobile No', 'AnyDesk No', 'Company Name',
+  'Company ID', 'Sync Status', 'Last Sync', 'Ticket State', 'Updated At'];
+var STALE_MINUTES = 45;
+
+function doPost(e) {
+  var body = JSON.parse(e.postData.contents);
+  var key = PropertiesService.getScriptProperties().getProperty('SHEET_KEY');
+  if (!key || body.key !== key) return json_({ ok: false });
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    return json_({ ok: true, rows: save_(body) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function save_(body) {
+  var sheet = sheet_();
+  var old = sheet.getDataRange().getDisplayValues().slice(1);
+  var oldByCase = {};
+  old.forEach(function (r) { (oldByCase[r[1]] = oldByCase[r[1]] || []).push(r); });
+
+  var now = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd HH:mm:ss');
+  var rows = [];
+  body.tickets.forEach(function (t) {
+    var prev = oldByCase[t.caseId] || [];
+    delete oldByCase[t.caseId];
+    var first = prev[0] || [];
+    var base = [t.ticketNo, t.caseId, t.userId,
+      t.detailsOk ? t.mobile : first[3] || '', t.detailsOk ? t.anyDesk : first[4] || ''];
+    // if the company lookup failed, keep the last good company data and its time
+    var companies = t.companiesOk
+      ? t.companies.map(function (c) { return [c.companyName, c.companyId, c.syncStatus, c.lastSyncDate, 'In Progress', now]; })
+      : prev.map(function (r) { return [r[5], r[6], r[7], r[8], 'In Progress', r[10]]; });
+    if (!companies.length) companies = [['', '', '', '', 'In Progress', now]];
+    companies.forEach(function (c) { rows.push(base.concat(c)); });
+  });
+
+  Object.keys(oldByCase).forEach(function (id) {
+    oldByCase[id].forEach(function (r) {
+      if (body.complete) r[9] = 'Closed';
+      rows.push(r);
+    });
+  });
+
+  // the leading apostrophe stores text as text (no formulas, no lost zeros)
+  var values = [HEADERS].concat(rows).map(function (r) {
+    return r.map(function (v) { return v === '' || v == null ? '' : "'" + v; });
+  });
+  sheet.clearContents();
+  sheet.getRange(1, 1, values.length, HEADERS.length).setValues(values);
+  var props = PropertiesService.getScriptProperties();
+  props.setProperty('LAST_RUN', String(Date.now()));
+  props.deleteProperty('ALERTED');
+  return rows.length;
+}
+
+function doGet() {
+  if (!allowed_()) return HtmlService.createHtmlOutput('Access denied');
+  return HtmlService.createHtmlOutputFromFile('Index').setTitle('Ticket data');
+}
+
+function getData() {
+  if (!allowed_()) throw new Error('Access denied');
+  var last = Number(PropertiesService.getScriptProperties().getProperty('LAST_RUN'));
+  return {
+    values: sheet_().getDataRange().getDisplayValues(),
+    lastRun: last ? Utilities.formatDate(new Date(last), 'Asia/Kolkata', 'dd MMM yyyy, HH:mm') : 'never'
+  };
+}
+
+// Run once by hand: turns on the email alert
+function setup() {
+  var exists = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'checkStale'; });
+  if (!exists) ScriptApp.newTrigger('checkStale').timeBased().everyMinutes(15).create();
+  sheet_();
+}
+
+function checkStale() {
+  var props = PropertiesService.getScriptProperties();
+  var last = Number(props.getProperty('LAST_RUN'));
+  if (!last || props.getProperty('ALERTED') || Date.now() - last < STALE_MINUTES * 60000) return;
+  MailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'Ticket data has stopped updating',
+    'No update for over ' + STALE_MINUTES + ' minutes. Check the Actions tab of the GitHub repo.');
+  props.setProperty('ALERTED', '1');
+}
+
+function allowed_() {
+  var email = Session.getActiveUser().getEmail().toLowerCase();
+  var list = (PropertiesService.getScriptProperties().getProperty('ALLOWED_EMAILS') || '').toLowerCase().split(',');
+  return !!email && list.map(function (s) { return s.trim(); }).indexOf(email) !== -1;
+}
+
+function sheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  return ss.getSheetByName(SHEET_NAME) || ss.insertSheet(SHEET_NAME);
+}
+
+function json_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}

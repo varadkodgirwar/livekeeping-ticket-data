@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+  body { font-family: Arial, sans-serif; margin: 16px; font-size: 13px; color: #111; }
+  .bar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+  .wrap { overflow: auto; max-height: 85vh; border: 1px solid #ddd; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border: 1px solid #ddd; padding: 5px 8px; white-space: nowrap; text-align: left; }
+  thead { position: sticky; top: 0; background: #f3f4f6; }
+  th input, th select { width: 100%; min-width: 90px; box-sizing: border-box; }
+</style>
+</head>
+<body>
+  <div class="bar">
+    <input id="all" placeholder="Search everything">
+    <button id="reload">Refresh</button>
+    <button id="clear">Clear filters</button>
+    <span id="info">Loading...</span>
+  </div>
+  <div class="wrap"><table><thead></thead><tbody></tbody></table></div>
+<script>
+  var head = [], rows = [], inputs = [], lastRun = '';
+  var $ = function (s) { return document.querySelector(s); };
+  function cell(tag, text) { var e = document.createElement(tag); e.textContent = text; return e; }
+
+  function load() {
+    google.script.run.withSuccessHandler(function (d) {
+      lastRun = d.lastRun;
+      rows = d.values.slice(1);
+      if (!inputs.length && d.values[0].length > 1) build(d.values[0]);
+      draw();
+    }).withFailureHandler(function () { $('#info').textContent = 'Could not load data'; }).getData();
+  }
+
+  function build(h) {
+    head = h;
+    var names = document.createElement('tr'), filters = document.createElement('tr');
+    head.forEach(function (name) {
+      names.appendChild(cell('th', name));
+      var input;
+      if (name === 'Ticket State') {
+        input = document.createElement('select');
+        ['', 'In Progress', 'Closed'].forEach(function (v) {
+          var o = cell('option', v || 'All'); o.value = v; input.appendChild(o);
+        });
+        input.value = 'In Progress';
+      } else {
+        input = document.createElement('input');
+        input.placeholder = 'Filter';
+      }
+      input.oninput = input.onchange = draw;
+      inputs.push(input);
+      var th = document.createElement('th'); th.appendChild(input); filters.appendChild(th);
+    });
+    $('thead').append(names, filters);
+  }
+
+  function draw() {
+    var q = $('#all').value.trim().toLowerCase();
+    var wanted = inputs.map(function (i) { return i.value.trim().toLowerCase(); });
+    var found = rows.filter(function (r) {
+      return (!q || r.join(' ').toLowerCase().indexOf(q) !== -1) &&
+        wanted.every(function (w, i) { return !w || String(r[i]).toLowerCase().indexOf(w) !== -1; });
+    });
+    var body = document.createDocumentFragment();
+    found.slice(0, 500).forEach(function (r) {
+      var tr = document.createElement('tr');
+      r.forEach(function (v) { tr.appendChild(cell('td', v)); });
+      body.appendChild(tr);
+    });
+    $('tbody').replaceChildren(body);
+    $('#info').textContent = found.length + ' rows' + (found.length > 500 ? ' (showing 500)' : '') +
+      ' | Last updated: ' + lastRun;
+  }
+
+  $('#all').oninput = draw;
+  $('#reload').onclick = load;
+  $('#clear').onclick = function () {
+    $('#all').value = '';
+    inputs.forEach(function (i) { i.value = ''; });
+    draw();
+  };
+  load();
+  setInterval(load, 5 * 60000);
+</script>
+</body>
+</html>
