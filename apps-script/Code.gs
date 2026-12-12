@@ -2,7 +2,7 @@
 var SHEET_NAME = 'Data';
 var HEADERS = ['Ticket No', 'Case ID', 'User ID', 'Mobile No', 'AnyDesk No', 'Company Name',
   'Company ID', 'Sync Status', 'Last Sync', 'Ticket State', 'Updated At'];
-var STALE_MINUTES = 45;
+var STALE_MINUTES = 75;
 
 function doPost(e) {
   var body = JSON.parse(e.postData.contents);
@@ -80,6 +80,9 @@ function setup() {
 }
 
 function checkStale() {
+  // no runs are expected at night, so alert only from 09:45 to 19:45 IST
+  var hm = Number(Utilities.formatDate(new Date(), 'Asia/Kolkata', 'HHmm'));
+  if (hm < 945 || hm > 1945) return;
   var props = PropertiesService.getScriptProperties();
   var last = Number(props.getProperty('LAST_RUN'));
   if (!last || props.getProperty('ALERTED') || Date.now() - last < STALE_MINUTES * 60000) return;

@@ -1,6 +1,6 @@
 # Ticket data sync
 
-Every 10 minutes GitHub Actions reads In Progress tickets and sends them to a private Google Sheet with a filter grid.
+Every 30 minutes from 08:30 to 19:30 IST, GitHub Actions reads In Progress tickets and sends them to a private Google Sheet with a filter grid.
 
 **This repo is public. Never commit data, passwords or keys, and never print private values in the script.**
 
@@ -26,7 +26,7 @@ Create a public repo, upload these files (including the `.github` folder), then 
 | `SHEET_KEY` | same as in Apps Script |
 
 ## 3. Test, in order
-1. Actions > Ticket data sync > Run workflow, **Dry run ticked**, limit 5. Check the counts, and that "Company rows without an id" is 0.
+1. Actions > Ticket data sync > Run workflow, **Dry run ticked**, limit 5 (the defaults are unticked and 0 = all). Check the counts, and that "Company rows without an id" is 0.
 2. Run again with Dry run **unticked**, limit 5. Compare the Sheet with the CRM.
 3. The schedule runs all tickets automatically. It starts as soon as the files are on the default branch, and runs fail until the secrets are added.
 
