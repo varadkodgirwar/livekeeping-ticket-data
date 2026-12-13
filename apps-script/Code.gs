@@ -1,7 +1,8 @@
 // Script properties needed: SHEET_KEY (same as the GitHub secret), ALLOWED_EMAILS (comma separated)
 var SHEET_NAME = 'Data';
 var HEADERS = ['Ticket No', 'User ID', 'Mobile No', 'AnyDesk No', 'Company Name',
-  'Company ID', 'Sync Status', 'Last Sync', 'Ticket State', 'Updated At'];
+  'Company ID', 'Sync Status', 'Last Sync', 'Ticket State', 'Updated At', 'Ticket Link'];
+var TICKET_URL = 'https://crm.livekeeping.com/support-ticket-details/';
 var STALE_MINUTES = 75;
 
 function doPost(e) {
@@ -38,12 +39,13 @@ function save_(body) {
       ? t.companies.map(function (c) { return [c.companyName, c.companyId, c.syncStatus, c.lastSyncDate, 'In Progress', now]; })
       : prev.map(function (r) { return [r[4], r[5], r[6], r[7], 'In Progress', r[9]]; });
     if (!companies.length) companies = [['', '', '', '', 'In Progress', now]];
-    companies.forEach(function (c) { rows.push(base.concat(c)); });
+    companies.forEach(function (c) { rows.push(base.concat(c, TICKET_URL + t.caseId)); });
   });
 
   Object.keys(oldByTicket).forEach(function (id) {
     oldByTicket[id].forEach(function (r) {
       if (body.complete) r[8] = 'Closed';
+      while (r.length < HEADERS.length) r.push('');
       rows.push(r);
     });
   });

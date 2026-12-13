@@ -110,6 +110,11 @@
           badge.className = 'badge ' + colour;
           td.replaceChildren(badge);
         }
+        if (head[i] === 'Ticket Link' && String(v).indexOf('https://crm.livekeeping.com/') === 0) {
+          var a = cell('a', 'Open ticket');
+          a.href = v; a.target = '_blank'; a.rel = 'noopener noreferrer';
+          td.replaceChildren(a);
+        }
         tr.appendChild(td);
       });
       body.appendChild(tr);
