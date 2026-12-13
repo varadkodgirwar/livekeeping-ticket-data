@@ -33,6 +33,8 @@
   .orange { background: #ffedd5; color: #9a3412; }
   .blue { background: #dbeafe; color: #1e40af; }
   .grey { background: #e5e7eb; color: #374151; }
+  /* Ticket State is hidden; its filter stays on In Progress */
+  th:nth-child(9), td:nth-child(9) { display: none; }
 </style>
 </head>
 <body>
@@ -134,7 +136,7 @@
   $('#reload').onclick = load;
   $('#clear').onclick = function () {
     $('#all').value = '';
-    inputs.forEach(function (i) { i.value = ''; });
+    inputs.forEach(function (i, n) { i.value = head[n] === 'Ticket State' ? 'In Progress' : ''; });
     draw();
   };
   load();
