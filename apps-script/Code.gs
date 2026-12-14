@@ -32,14 +32,18 @@ function save_(body) {
     var prev = oldByTicket[t.ticketNo] || [];
     delete oldByTicket[t.ticketNo];
     var first = prev[0] || [];
-    var base = [t.ticketNo, t.userId,
+    var base = [t.ticketNo, '',
       t.detailsOk ? t.mobile : first[2] || '', t.detailsOk ? t.anyDesk : first[3] || ''];
     // if the company lookup failed, keep the last good company data and its time
     var companies = t.companiesOk
-      ? t.companies.map(function (c) { return [c.companyName, c.companyId, c.syncStatus, c.lastSyncDate, 'In Progress', now]; })
-      : prev.map(function (r) { return [r[4], r[5], r[6], r[7], 'In Progress', r[9]]; });
-    if (!companies.length) companies = [['', '', '', '', 'In Progress', now]];
-    companies.forEach(function (c) { rows.push(base.concat(c, TICKET_URL + t.caseId)); });
+      ? t.companies.map(function (c) { return [c.userId || t.userId, c.companyName, c.companyId, c.syncStatus, c.lastSyncDate, 'In Progress', now]; })
+      : prev.map(function (r) { return [r[1], r[4], r[5], r[6], r[7], 'In Progress', r[9]]; });
+    if (!companies.length) companies = [[t.userId, '', '', '', '', 'In Progress', now]];
+    companies.forEach(function (c) {
+      var row = base.concat(c.slice(1), TICKET_URL + t.caseId);
+      row[1] = c[0]; // user id comes from the company record
+      rows.push(row);
+    });
   });
 
   Object.keys(oldByTicket).forEach(function (id) {

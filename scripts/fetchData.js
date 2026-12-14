@@ -127,8 +127,9 @@ async function readCompanies(browser, userId) {
         const c = item.companyData || {};
         Object.keys(c).forEach((k) => fieldNames.add(k));
         return {
+          userId: item._userId || '',
           companyName: c.companyName || c.basicCompanyName || '',
-          companyId: c.companyId || c.companyGuid || c.guid || c._id || c.id || c.companyID || '',
+          companyId: c.id || '',
           syncStatus: c.syncStatus || '',
           lastSyncDate: c.lastSyncDate || '',
         };
